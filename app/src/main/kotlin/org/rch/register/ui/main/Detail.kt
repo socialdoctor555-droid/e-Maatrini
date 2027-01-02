@@ -45,6 +45,7 @@ import org.rch.register.domain.JananiEnrollment
 import org.rch.register.domain.ObstetricHistory
 import org.rch.register.domain.PwStatus
 import org.rch.register.domain.TdDose
+import org.rch.register.domain.TestResult
 import org.rch.register.ui.cupertino.*
 import org.rch.register.ui.viewmodel.PwDetailViewModel
 import org.rch.register.ui.viewmodel.ViewModels
@@ -82,7 +83,6 @@ fun DetailScreen(container: AppContainer, pwId: Long, modifier: Modifier, initia
     val model: PwDetailViewModel = viewModel(key = "pw-$pwId", factory = ViewModels.detail(container, pwId))
     val today by model.today.collectAsStateWithLifecycle()
     val detail by model.detail.collectAsStateWithLifecycle()
-    val aadhaar by model.aadhaar.collectAsStateWithLifecycle()
     val failed by model.failed.collectAsStateWithLifecycle()
     var tab by rememberSaveable(pwId, initialTab) { mutableStateOf(initialTab.coerceIn(0, 3)) }
     var page by rememberSaveable { mutableStateOf("") }
@@ -90,7 +90,6 @@ fun DetailScreen(container: AppContainer, pwId: Long, modifier: Modifier, initia
     var pendingStatus by remember { mutableStateOf<PwStatus?>(null) }
     var statusDate by remember { mutableStateOf(today) }
     var statusNotes by remember { mutableStateOf("") }
-    var shown by remember { mutableStateOf(false) }
     var profileSheet by remember { mutableStateOf(false) }
     val syncSession by container.syncSession.state.collectAsStateWithLifecycle()
     val detailScope = rememberCoroutineScope()
@@ -110,7 +109,13 @@ fun DetailScreen(container: AppContainer, pwId: Long, modifier: Modifier, initia
     val context = LocalContext.current
     val close: () -> Unit = { page = ""; model.clearError() }
     BackHandler(page.isNotEmpty()) { close() }
-    LaunchedEffect(w.aadhaarEncrypted) { shown = false; model.hide() }
+    val aadhaarNumber by produceState<String?>(initialValue = null, key1 = w.id, key2 = w.aadhaarEncrypted) {
+        value = if (w.aadhaarEncrypted != null) {
+            runCatching { container.repository.revealAadhaar(w) }.getOrNull()
+        } else {
+            null
+        }
+    }
 
     when {
         page == "edit" -> WomanForm(container, w, modifier, onBack = close, onDone = close)
@@ -355,7 +360,7 @@ fun DetailScreen(container: AppContainer, pwId: Long, modifier: Modifier, initia
             CupertinoSegmentedControl(
                 options = tabOptions,
                 selected = tab,
-                onSelect = { tab = it; shown = false },
+                onSelect = { tab = it },
             )
 
             val motionLevel = LocalMotionLevel.current
@@ -399,32 +404,10 @@ fun DetailScreen(container: AppContainer, pwId: Long, modifier: Modifier, initia
                         detailLine(S.f_mobileNumber, w.mobileNumber)
                         if (hasStoredAadhaar) {
                             row {
-                                val displayed = if (shown && aadhaar != null) aadhaar.orEmpty() else "••••••••••••"
                                 GroupedRow(
                                     title = stringResource(S.f_aadhaar),
-                                    subtitle = displayed,
+                                    value = aadhaarNumber ?: "…",
                                     showChevron = false,
-                                    trailing = {
-                                        Box(
-                                            Modifier.pressScaleClickable(shape = CircleShape) {
-                                                if (shown) {
-                                                    shown = false
-                                                    model.hide()
-                                                } else {
-                                                    shown = true
-                                                    model.reveal()
-                                                }
-                                            }
-                                                .background(colors.accentSoft)
-                                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                                        ) {
-                                            PinkText(
-                                                stringResource(if (shown) S.f_hide else S.f_show),
-                                                style = PinkType.caption,
-                                                color = colors.accentDeep,
-                                            )
-                                        }
-                                    },
                                 )
                             }
                         }
@@ -457,11 +440,34 @@ fun DetailScreen(container: AppContainer, pwId: Long, modifier: Modifier, initia
                         }
                     }
 
+                    val screeningMarkers = listOf(
+                        stringResource(S.f_hivStatus) to w.hivStatus,
+                        stringResource(S.f_hbsAgStatus) to w.hbsAgStatus,
+                        stringResource(S.f_malariaStatus) to w.malariaStatus,
+                        stringResource(S.f_syphilisVdrlStatus) to w.syphilisVdrlStatus,
+                    )
+                    val positiveMarkers = screeningMarkers.filter { it.second == TestResult.POSITIVE }
+                    val negativeMarkers = screeningMarkers.filter { it.second == TestResult.NEGATIVE }
                     InsetGroupedSection(header = stringResource(S.sec_labs)) {
-                        detailLine(S.f_hivStatus, w.hivStatus)
-                        detailLine(S.f_hbsAgStatus, w.hbsAgStatus)
-                        detailLine(S.f_malariaStatus, w.malariaStatus)
-                        detailLine(S.f_syphilisVdrlStatus, w.syphilisVdrlStatus)
+                        positiveMarkers.forEach { (markerName, _) ->
+                            row {
+                                GroupedRow(
+                                    title = markerName,
+                                    showChevron = false,
+                                    trailing = { Pill(stringResource(S.f_lab_positive), colors.highRisk) },
+                                )
+                            }
+                        }
+                        if (negativeMarkers.isNotEmpty()) {
+                            val negativeSummary = negativeMarkers.joinToString(", ") { it.first }
+                            row {
+                                GroupedRow(
+                                    title = negativeSummary,
+                                    showChevron = false,
+                                    trailing = { Pill(stringResource(S.f_lab_negative), colors.noRisk) },
+                                )
+                            }
+                        }
                         d.bmi?.let { bmi ->
                             row {
                                 val suffix = if (bmi >= container.rules.config.bmiRiskNote) {

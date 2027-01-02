@@ -30,6 +30,8 @@
     <string name="f_malariaStatus">Malaria</string>
     <string name="f_hivStatus">HIV</string>
     <string name="f_syphilisVdrlStatus">Syphilis / VDRL</string>
+    <string name="f_lab_positive">Positive</string>
+    <string name="f_lab_negative">Negative</string>
     <string name="f_tshNotes">TSH notes</string>
     <string name="f_diabetes">Diabetes</string>
     <string name="f_hypertension">Hypertension</string>
@@ -42,7 +44,7 @@
     <string name="f_manualHighRiskNotes">Risk notes</string>
     <string name="f_pmsmaCompleted">PMSMA done</string>
     <string name="f_pmsmaDate">PMSMA date</string>
-    <string name="f_aadhaar">Aadhaar number (optional)</string>
+    <string name="f_aadhaar">Aadhaar number</string>
     <string name="f_visitDate">Visit date</string>
     <string name="f_weightKg">Weight (kg)</string>
     <string name="f_bpSystolic">BP systolic</string>
@@ -117,9 +119,6 @@
     <string name="f_add_anc">Add ANC visit</string>
     <string name="f_mark_done">Mark done</string>
     <string name="f_mark_skip">Mark skipped</string>
-    <string name="f_show">Show</string>
-    <string name="f_hide">Hide</string>
-    <string name="f_remove_aadhaar">Remove stored Aadhaar number</string>
     <string name="f_check_fields">Please check highlighted fields: %1$s</string>
     <string name="f_err_required">Required</string>
     <string name="f_err_invalid_number">Enter a valid number</string>

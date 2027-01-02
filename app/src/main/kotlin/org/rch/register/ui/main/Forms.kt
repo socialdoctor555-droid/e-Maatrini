@@ -157,7 +157,20 @@ fun WomanForm(container: AppContainer, old: PregnantWomanEntity?, modifier: Modi
     val f = rememberForm {
         old?.let(::fieldsOf) ?: mapOf("registrationDate" to today.show(), "gravida" to "1")
     }
-    var aadhaar by remember { mutableStateOf("") } // never written to saved state
+    var aadhaar by remember(old?.id) { mutableStateOf("") } // never written to saved state
+    var aadhaarLoaded by remember(old?.id) { mutableStateOf(old?.aadhaarEncrypted == null) }
+    var aadhaarTouched by remember(old?.id) { mutableStateOf(false) }
+    LaunchedEffect(old?.id, old?.aadhaarEncrypted) {
+        if (old?.aadhaarEncrypted != null) {
+            val decrypted = runCatching { container.repository.revealAadhaar(old) }.getOrNull().orEmpty()
+            if (!aadhaarTouched) {
+                aadhaar = decrypted
+            }
+            aadhaarLoaded = true
+        } else {
+            aadhaarLoaded = true
+        }
+    }
     val originalPhotos = remember(old?.id) {
         setOfNotNull(old?.profilePhotoPath, old?.aadhaarFrontPhotoPath, old?.aadhaarBackPhotoPath)
     }
@@ -364,7 +377,11 @@ fun WomanForm(container: AppContainer, old: PregnantWomanEntity?, modifier: Modi
             f.markError(key, if (key in WomanDateKeys) errBadDate else errBadNum)
         }
 
-        val secret = if (f.flag("removeAadhaar")) "" else aadhaar.ifEmpty { null }
+        val secret = when {
+            !aadhaarLoaded && !aadhaarTouched -> null
+            aadhaar.isEmpty() -> ""
+            else -> aadhaar
+        }
         if (f.errors.isEmpty() && aadhaarError == null) {
             model.save(row, secret, replacedOriginalPhotos.toList(), onDone)
         } else {
@@ -437,6 +454,7 @@ fun WomanForm(container: AppContainer, old: PregnantWomanEntity?, modifier: Modi
                     value = aadhaar,
                     onValueChange = { v ->
                         aadhaar = InputValidators.filterDigits(v, InputValidators.AADHAAR_DIGITS)
+                        aadhaarTouched = true
                         aadhaarError = null
                         f.clearError("aadhaarNumber")
                     },
@@ -453,9 +471,6 @@ fun WomanForm(container: AppContainer, old: PregnantWomanEntity?, modifier: Modi
                 }
             }
             row { f.Choice("bloodGroup", S.f_bloodGroup, BloodGroupOptions) }
-            if (old?.aadhaarEncrypted != null) {
-                row { f.Check("removeAadhaar", S.f_remove_aadhaar) }
-            }
         }
 
         // 2. Smart Conditional Pregnancy Order & Obstetric History (MoHFW / NHM Guided)
