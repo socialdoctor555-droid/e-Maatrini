@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.rch.register.R
 import org.rch.register.data.db.AreaEntity
+import org.rch.register.data.sync.AreaAshaFormatter
 import org.rch.register.data.sync.StaffRole
 import org.rch.register.data.sync.TeamInvite
 import org.rch.register.di.AppContainer
