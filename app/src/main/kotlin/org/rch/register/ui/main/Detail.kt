@@ -384,6 +384,7 @@ fun DetailScreen(container: AppContainer, pwId: Long, modifier: Modifier, initia
                         ObstetricHistory.extractPlainNotes(w.previousComplicationsNotes)
                     }
                     val isPrimi = w.gravida <= 1 && w.para == 0 && w.livingChildren == 0 && w.abortions == 0 && prevCards.isEmpty()
+                    val hasStoredAadhaar = w.aadhaarEncrypted != null
                     InsetGroupedSection(header = stringResource(S.sec_identity)) {
                         detailLine(S.f_husbandOrGuardianName, w.husbandOrGuardianName)
                         detailLine(S.f_dateOfBirth, w.dateOfBirth)
@@ -396,6 +397,37 @@ fun DetailScreen(container: AppContainer, pwId: Long, modifier: Modifier, initia
                         }
                         detailLine(S.f_caste, w.caste)
                         detailLine(S.f_mobileNumber, w.mobileNumber)
+                        if (hasStoredAadhaar) {
+                            row {
+                                val displayed = if (shown && aadhaar != null) aadhaar.orEmpty() else "••••••••••••"
+                                GroupedRow(
+                                    title = stringResource(S.f_aadhaar),
+                                    subtitle = displayed,
+                                    showChevron = false,
+                                    trailing = {
+                                        Box(
+                                            Modifier.pressScaleClickable(shape = CircleShape) {
+                                                if (shown) {
+                                                    shown = false
+                                                    model.hide()
+                                                } else {
+                                                    shown = true
+                                                    model.reveal()
+                                                }
+                                            }
+                                                .background(colors.accentSoft)
+                                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        ) {
+                                            PinkText(
+                                                stringResource(if (shown) S.f_hide else S.f_show),
+                                                style = PinkType.caption,
+                                                color = colors.accentDeep,
+                                            )
+                                        }
+                                    },
+                                )
+                            }
+                        }
                         detailLine(S.f_rchMcpId, w.rchMcpId)
                         detailLine(S.f_bloodGroup, w.bloodGroup)
                         detailLine(S.f_registrationDate, w.registrationDate)
@@ -459,41 +491,7 @@ fun DetailScreen(container: AppContainer, pwId: Long, modifier: Modifier, initia
                         }
                     }
 
-                    val hasStoredAadhaar = w.aadhaarEncrypted != null
-                    if (hasStoredAadhaar) {
-                        InsetGroupedSection(header = stringResource(S.sec_id_docs)) {
-                            row {
-                                val displayed = if (shown && aadhaar != null) aadhaar.orEmpty() else "••••••••••••"
-                                GroupedRow(
-                                    title = stringResource(S.f_aadhaar),
-                                    subtitle = displayed,
-                                    showChevron = false,
-                                    trailing = {
-                                        Box(
-                                            Modifier.pressScaleClickable(shape = CircleShape) {
-                                                if (shown) {
-                                                    shown = false
-                                                    model.hide()
-                                                } else {
-                                                    shown = true
-                                                    model.reveal()
-                                                }
-                                            }
-                                                .background(colors.accentSoft)
-                                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                                        ) {
-                                            PinkText(
-                                                stringResource(if (shown) S.f_hide else S.f_show),
-                                                style = PinkType.caption, color = colors.accentDeep,
-                                            )
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    AadhaarPhotos(container, model, w, showHeader = !hasStoredAadhaar)
+                    AadhaarPhotos(container, model, w, showHeader = true)
 
                     val hasAnyPhoto = w.profilePhotoPath != null ||
                         w.aadhaarFrontPhotoPath != null ||
