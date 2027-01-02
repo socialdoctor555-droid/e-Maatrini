@@ -14,7 +14,7 @@
     <string name="f_eddOverrideDate">Scan EDD (if different)</string>
     <string name="f_eddOverrideReason">Reason for scan EDD</string>
     <string name="f_heightCm">Height (cm)</string>
-    <string name="f_bookingWeightKg">Booking weight (kg)</string>
+    <string name="f_bookingWeightKg">Weight during registration (kg)</string>
     <string name="f_gravida">Gravida</string>
     <string name="f_para">Para</string>
     <string name="f_livingChildren">Living children</string>
@@ -149,6 +149,7 @@
     <string name="sec_pregnancy">Pregnancy dates &amp; baseline</string>
     <string name="sec_obstetric">Obstetric history</string>
     <string name="sec_labs">Baseline labs &amp; medical history</string>
+    <string name="sec_scan_edd">Scan EDD</string>
     <string name="sec_risk_pmsma">High risk &amp; PMSMA</string>
     <string name="sec_vitals">Visit &amp; vitals</string>
     <string name="sec_exam">Exam &amp; fetal check</string>

@@ -59,6 +59,9 @@ private val LabsKeys = setOf(
     "tshNotes", "diabetes", "hypertension", "tuberculosis", "thyroid", "cardiac",
     "multiplePregnancy", "medicalHistoryNotes",
 )
+private val ScanEddKeys = setOf(
+    "eddOverrideDate", "eddOverrideReason",
+)
 private val RiskPmsmaKeys = setOf(
     "manualHighRiskOverride", "manualHighRiskNotes", "pmsmaCompleted", "pmsmaDate",
 )
@@ -191,6 +194,7 @@ fun WomanForm(container: AppContainer, old: PregnantWomanEntity?, modifier: Modi
     }
     var livingOverride by rememberSaveable(old?.id) { mutableStateOf<Int?>(null) }
     var labsExpanded by rememberSaveable(old?.id) { mutableStateOf(false) }
+    var scanEddExpanded by rememberSaveable(old?.id) { mutableStateOf(false) }
     var riskPmsmaExpanded by rememberSaveable(old?.id) { mutableStateOf(false) }
     val areaOptions = remember(areas) { areas.map { it.id.toString() to displayName(it.name) } }
 
@@ -365,6 +369,7 @@ fun WomanForm(container: AppContainer, old: PregnantWomanEntity?, modifier: Modi
             model.save(row, secret, replacedOriginalPhotos.toList(), onDone)
         } else {
             if (f.errors.keys.any { it in LabsKeys }) labsExpanded = true
+            if (f.errors.keys.any { it in ScanEddKeys }) scanEddExpanded = true
             if (f.errors.keys.any { it in RiskPmsmaKeys }) riskPmsmaExpanded = true
             scope.launch { scrollState.animateScrollTo(0) }
         }
@@ -397,7 +402,12 @@ fun WomanForm(container: AppContainer, old: PregnantWomanEntity?, modifier: Modi
         } else null
         val colors = Pink.colors
 
-        // 1. Identity & Contact (Exact sequence: Area, Name, Husband/Guardian, DOB, Auto-Age, Caste, Mobile, Aadhaar, ABHA)
+        // Registration date placed cleanly between Aadhaar & ID photos and Identity & Contact
+        InsetGroupedSection {
+            row { f.Date("registrationDate", S.f_registrationDate, optional = false, maxDate = today) }
+        }
+
+        // 1. Identity & Contact (Area, Name, Husband/Guardian, DOB [auto-calculates age], Caste, Mobile, Aadhaar, ABHA, Blood group)
         InsetGroupedSection(header = stringResource(S.sec_identity)) {
             row { f.Choice("areaId", S.f_areaId, areaOptions, optional = false) }
             row { f.Input("name", S.f_name) { InputValidators.filterPersonName(it, 60) } }
@@ -412,14 +422,6 @@ fun WomanForm(container: AppContainer, old: PregnantWomanEntity?, modifier: Modi
                     defaultMonth = YearMonth.from(today.minusYears(old?.ageYears?.toLong()?.coerceIn(14L, 55L) ?: 22L)),
                     startInMonthYearPicker = true,
                     helperText = dobAgeHelper ?: legacyDobHint,
-                )
-            }
-            row {
-                GroupedRow(
-                    title = stringResource(S.f_ageYears),
-                    value = calculatedAge?.let { stringResource(S.age_years_value, it) }
-                        ?: stringResource(R.string.v5_age_auto_placeholder),
-                    showChevron = false,
                 )
             }
             row { f.Input("caste", S.f_caste) { InputValidators.filterPersonName(it, 40) } }
@@ -629,7 +631,6 @@ fun WomanForm(container: AppContainer, old: PregnantWomanEntity?, modifier: Modi
 
         // 3. Current Pregnancy Dates & Baseline
         InsetGroupedSection(header = stringResource(S.sec_pregnancy)) {
-            row { f.Date("registrationDate", S.f_registrationDate, optional = false, maxDate = today) }
             row {
                 f.Date(
                     k = "lmpDate",
@@ -639,8 +640,6 @@ fun WomanForm(container: AppContainer, old: PregnantWomanEntity?, modifier: Modi
                     helperText = lmpHelper,
                 )
             }
-            row { f.Date("eddOverrideDate", S.f_eddOverrideDate, optional = true, maxDate = today.plusDays(320)) }
-            row { f.Input("eddOverrideReason", S.f_eddOverrideReason) }
             row { f.Number("heightCm", S.f_heightCm, placeholder = "e.g. 155") { InputValidators.filterDecimal(it, 3, 1) } }
             row { f.Number("bookingWeightKg", S.f_bookingWeightKg, placeholder = "e.g. 54.5") { InputValidators.filterDecimal(it, 3, 1) } }
         }
@@ -693,6 +692,36 @@ fun WomanForm(container: AppContainer, old: PregnantWomanEntity?, modifier: Modi
             row { f.Check("cardiac", S.f_cardiac) }
             row { f.Check("multiplePregnancy", S.f_multiplePregnancy) }
             row { f.Input("medicalHistoryNotes", S.f_medicalHistoryNotes) }
+        }
+
+        val scanEddFilled by remember(f) {
+            derivedStateOf {
+                var n = 0
+                if (f.optional("eddOverrideDate") != null) n++
+                if (f.optional("eddOverrideReason") != null) n++
+                n
+            }
+        }
+        val scanEddHasError by remember(f) { derivedStateOf { f.errors.keys.any { it in ScanEddKeys } } }
+
+        CollapsibleGroupedSection(
+            title = stringResource(S.sec_scan_edd),
+            expanded = scanEddExpanded,
+            onToggle = { scanEddExpanded = !scanEddExpanded },
+            badgeText = when {
+                scanEddHasError -> stringResource(S.sec_check_fields)
+                scanEddFilled > 0 -> stringResource(S.sec_filled_count, scanEddFilled)
+                else -> stringResource(S.sec_optional)
+            },
+            badgeTone = when {
+                scanEddHasError -> colors.fieldError
+                scanEddFilled > 0 -> Tone(colors.accentDeep, colors.accentSoft)
+                else -> Tone(colors.textSecondary, colors.muted)
+            },
+            hasError = scanEddHasError,
+        ) {
+            row { f.Date("eddOverrideDate", S.f_eddOverrideDate, optional = true, maxDate = today.plusDays(320)) }
+            row { f.Input("eddOverrideReason", S.f_eddOverrideReason) }
         }
 
         val riskPmsmaFilled by remember(f) {
