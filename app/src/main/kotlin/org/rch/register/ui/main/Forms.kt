@@ -69,6 +69,14 @@ private val WomanDateKeys = setOf(
     "dateOfBirth", "registrationDate", "lmpDate", "eddOverrideDate", "lastDeliveryDate", "pmsmaDate",
 )
 private val AncDateKeys = setOf("visitDate", "tdDate", "usgDate", "nextVisitDueDate")
+private val AncExamKeys = setOf(
+    "pallorPresent", "jaundicePresent", "pedalEdemaPresent",
+    "fundalHeightCm", "abdominalGirthCm", "fhsPresent", "fhsRateBpm",
+    "fetalPresentation", "fetalMovementsNormal",
+)
+private val AncFollowupKeys = setOf(
+    "dangerSignsNotes", "referredToFacility", "nextVisitDueDate", "remarks",
+)
 
 @Composable
 private fun FormTopBar(
@@ -869,6 +877,9 @@ fun AncForm(
             .map { it.name to pretty(it) }
     }
 
+    var examExpanded by rememberSaveable(old?.id) { mutableStateOf(false) }
+    var followupExpanded by rememberSaveable(old?.id) { mutableStateOf(false) }
+    val colors = Pink.colors
     val selectedTdText by remember(f) { derivedStateOf { f.text("tdDoseGiven") } }
     val errorFields by remember(f) { derivedStateOf { f.errorFieldNames() } }
     LaunchedEffect(selectedTdText) {
@@ -949,7 +960,11 @@ fun AncForm(
             f.markError(key, if (key in AncDateKeys) errBadDate else errBadNum)
         }
         if (f.errors.isEmpty()) model.saveVisit(row, removedOriginalPhotos, onDone)
-        else scope.launch { scrollState.animateScrollTo(0) }
+        else {
+            if (f.errors.keys.any { it in AncExamKeys }) examExpanded = true
+            if (f.errors.keys.any { it in AncFollowupKeys }) followupExpanded = true
+            scope.launch { scrollState.animateScrollTo(0) }
+        }
     }
 
     Column(modifier.fillMaxSize()) {
@@ -987,18 +1002,6 @@ fun AncForm(
             onDelete = ::removeReportPhotoAt,
         )
 
-        InsetGroupedSection(header = stringResource(S.sec_exam)) {
-            row { f.Check("pallorPresent", S.f_pallorPresent) }
-            row { f.Check("jaundicePresent", S.f_jaundicePresent) }
-            row { f.Check("pedalEdemaPresent", S.f_pedalEdemaPresent) }
-            row { f.Number("fundalHeightCm", S.f_fundalHeightCm) { InputValidators.filterDecimal(it, 2, 1) } }
-            row { f.Number("abdominalGirthCm", S.f_abdominalGirthCm) { InputValidators.filterDecimal(it, 3, 1) } }
-            row { f.Choice("fhsPresent", S.f_fhsPresent, yesNo) }
-            row { f.Number("fhsRateBpm", S.f_fhsRateBpm, KeyboardType.Number) { InputValidators.filterDigits(it, 3) } }
-            row { f.Input("fetalPresentation", S.f_fetalPresentation) { InputValidators.filterPersonName(it, 40) } }
-            row { f.Choice("fetalMovementsNormal", S.f_fetalMovementsNormal, yesNo) }
-        }
-
         InsetGroupedSection(header = stringResource(S.sec_interventions)) {
             if (showTdFields) {
                 row { f.Choice("tdDoseGiven", S.f_tdDoseGiven, tdOptions) }
@@ -1017,7 +1020,78 @@ fun AncForm(
             row { f.Input("usgSummary", S.f_usgSummary) }
         }
 
-        InsetGroupedSection(header = stringResource(S.sec_followup)) {
+        val examFilled by remember(f) {
+            derivedStateOf {
+                var n = 0
+                if (f.flag("pallorPresent")) n++
+                if (f.flag("jaundicePresent")) n++
+                if (f.flag("pedalEdemaPresent")) n++
+                if (f.optional("fundalHeightCm") != null) n++
+                if (f.optional("abdominalGirthCm") != null) n++
+                if (f.optional("fhsPresent") != null) n++
+                if (f.optional("fhsRateBpm") != null) n++
+                if (f.optional("fetalPresentation") != null) n++
+                if (f.optional("fetalMovementsNormal") != null) n++
+                n
+            }
+        }
+        val examHasError by remember(f) { derivedStateOf { f.errors.keys.any { it in AncExamKeys } } }
+
+        CollapsibleGroupedSection(
+            title = stringResource(S.sec_exam),
+            expanded = examExpanded,
+            onToggle = { examExpanded = !examExpanded },
+            badgeText = when {
+                examHasError -> stringResource(S.sec_check_fields)
+                examFilled > 0 -> stringResource(S.sec_filled_count, examFilled)
+                else -> stringResource(S.sec_optional)
+            },
+            badgeTone = when {
+                examHasError -> colors.fieldError
+                examFilled > 0 -> Tone(colors.accentDeep, colors.accentSoft)
+                else -> Tone(colors.textSecondary, colors.muted)
+            },
+            hasError = examHasError,
+        ) {
+            row { f.Check("pallorPresent", S.f_pallorPresent) }
+            row { f.Check("jaundicePresent", S.f_jaundicePresent) }
+            row { f.Check("pedalEdemaPresent", S.f_pedalEdemaPresent) }
+            row { f.Number("fundalHeightCm", S.f_fundalHeightCm) { InputValidators.filterDecimal(it, 2, 1) } }
+            row { f.Number("abdominalGirthCm", S.f_abdominalGirthCm) { InputValidators.filterDecimal(it, 3, 1) } }
+            row { f.Choice("fhsPresent", S.f_fhsPresent, yesNo) }
+            row { f.Number("fhsRateBpm", S.f_fhsRateBpm, KeyboardType.Number) { InputValidators.filterDigits(it, 3) } }
+            row { f.Input("fetalPresentation", S.f_fetalPresentation) { InputValidators.filterPersonName(it, 40) } }
+            row { f.Choice("fetalMovementsNormal", S.f_fetalMovementsNormal, yesNo) }
+        }
+
+        val followupFilled by remember(f) {
+            derivedStateOf {
+                var n = 0
+                if (f.optional("dangerSignsNotes") != null) n++
+                if (f.optional("referredToFacility") != null) n++
+                if (f.optional("nextVisitDueDate") != null) n++
+                if (f.optional("remarks") != null) n++
+                n
+            }
+        }
+        val followupHasError by remember(f) { derivedStateOf { f.errors.keys.any { it in AncFollowupKeys } } }
+
+        CollapsibleGroupedSection(
+            title = stringResource(S.sec_followup),
+            expanded = followupExpanded,
+            onToggle = { followupExpanded = !followupExpanded },
+            badgeText = when {
+                followupHasError -> stringResource(S.sec_check_fields)
+                followupFilled > 0 -> stringResource(S.sec_filled_count, followupFilled)
+                else -> stringResource(S.sec_optional)
+            },
+            badgeTone = when {
+                followupHasError -> colors.fieldError
+                followupFilled > 0 -> Tone(colors.accentDeep, colors.accentSoft)
+                else -> Tone(colors.textSecondary, colors.muted)
+            },
+            hasError = followupHasError,
+        ) {
             row { f.Input("dangerSignsNotes", S.f_dangerSignsNotes) }
             row { f.Input("referredToFacility", S.f_referredToFacility) }
             row { f.Date("nextVisitDueDate", S.f_nextVisitDueDate, optional = true, maxDate = today.plusDays(320)) }
