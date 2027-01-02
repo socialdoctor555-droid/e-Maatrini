@@ -1,12 +1,16 @@
-## 🌸 Maatrini v5.1.0 — Stable Release
+## 🌸 Maatrini v5.1.1 — Stable Release
 
-**Maatrini** *(formerly e-Maatrini)* is now officially at **v5.1.0 Stable** — a fast, offline-first, end-to-end encrypted Maternal, Antenatal, Newborn & Child Immunization register built for **ANMs, ASHAs, CHOs, and Staff Nurses**.
+**Maatrini** *(formerly e-Maatrini)* is now officially at **v5.1.1 Stable** — a fast, offline-first, end-to-end encrypted Maternal, Antenatal, Newborn & Child Immunization register built for **ANMs, ASHAs, CHOs, and Staff Nurses**.
 
 > **Seamless Upgrade:** Package ID (`org.rch.register.sync`) is unchanged — **v5.1.0** installs directly over existing v3.x, v4.x, and v5.0-beta builds while preserving all local records and encrypted photos.
 
 ---
 
 ### ✨ Complete Highlights in v5.1.0 (Since v4.0.2 Stable)
+
+#### 🏘️ New in v5.1.1: 2-Way ASHA Allocation (Temporary Name or Invite Code)
+- **Temporary ASHA Name in Areas:** Add or edit a temporary ASHA name right inside **Add / manage areas** (`ASHA <Name> (Temp)`) when an area does not yet have an app-installed ASHA — works in **Offline, WhatsApp & Supabase** modes and syncs cleanly with zero schema changes.
+- **Automatic Replacement via Invite Code:** As soon as an invited ASHA joins and is allotted to that area, the invited ASHA automatically replaces the temporary name in the Sidebar, Areas screen, and database record.
 
 #### 🏷️ Final Branding & Janani Enrollment Tracker
 - **Official Name — Maatrini:** Renamed cleanly from `e-Maatrini` to **Maatrini** across the launcher, Dashboard, Sidebar, Settings, User Guide, About screen, `.rchsync` & `.rchbak` export filenames, CSV exports, GitHub Releases, and documentation.
@@ -46,4 +50,4 @@ If upgrading an existing Supabase project from v4.x, run these idempotent script
 3. `supabase_v5_3_devices_and_password_policy.sql` *(3 simultaneous devices, Profile active devices list & 6–12 char recovery rule)*
 
 ### 📦 Download
-Download **`Maatrini-v5.1.0.apk`** from **Assets** below and install on Android 8.0+ (API 26–37).
+Download **`Maatrini-v5.1.1.apk`** from **Assets** below and install on Android 8.0+ (API 26–37).

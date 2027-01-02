@@ -2,6 +2,13 @@
 
 All notable changes to **Maatrini** are documented in this file.
 
+## [5.1.1] — 2027-01-02 (Stable Release)
+
+### Dual ASHA Allocation (Temporary Name + Invite Code Auto-Replace)
+- **2-Way ASHA Allocation per Area:** Added an optional **Temporary ASHA** name field right inside **Add / manage areas** (Offline, WhatsApp & Supabase modes) alongside the **Invite Code** workflow — ideal when working with areas whose ASHA has not yet installed Maatrini.
+- **Automatic Replacement on Invite Join:** Shows `ASHA <Name> (Temp)` across **Areas** and the **Left Sidebar** until an invited ASHA account is allotted to that area, at which point the invited ASHA automatically replaces the temporary name both on-screen and inside the area record (with zero schema changes).
+- **Updated Invite Sheet Hint:** Selecting an area that currently has a temporary ASHA in **Manage Staff → Invites** displays a notice confirming the temporary name will be replaced once the invited ASHA joins.
+
 ## [5.1.0] — 2027-01-02 (Stable Release)
 
 ### Final Polish, Dashboard Priority, Repo Cleanup & Stable Packaging

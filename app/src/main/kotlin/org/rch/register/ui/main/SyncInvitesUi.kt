@@ -143,12 +143,19 @@ internal fun InvitesManageContent(
                         onClick = { pickingArea = true },
                     )
                 }
+                val selectedTempAsha = selectedAreaUuid?.let { uuid ->
+                    areaByUuid[uuid]?.subCentreNotes?.let(AreaAshaFormatter::extractTempAsha)?.takeIf { it.isNotBlank() }
+                }
                 row {
                     PinkText(
-                        stringResource(R.string.v5_invite_asha_limit_tip),
+                        if (selectedTempAsha != null) {
+                            stringResource(R.string.area_invite_replaces_temp_note, selectedTempAsha)
+                        } else {
+                            stringResource(R.string.v5_invite_asha_limit_tip)
+                        },
                         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
                         PinkType.caption,
-                        c.textSecondary,
+                        if (selectedTempAsha != null) c.ancMissed.ink else c.textSecondary,
                     )
                 }
             }

@@ -66,4 +66,13 @@
     <string name="janani_enrolled_yes_sub">Enrolled — cleared from Janani Pending</string>
     <string name="janani_enrolled_no_sub">Not enrolled yet — listed in Janani Pending</string>
     <string name="janani_pending_empty">All active and delivered mothers are marked enrolled in Janani.</string>
+
+    <!-- Dual ASHA Allocation: Temporary Name in Area vs. Invited ASHA Account -->
+    <string name="area_editor_header_v51">Add or edit area</string>
+    <string name="area_temp_asha_label">Temporary ASHA (optional)</string>
+    <string name="area_temp_asha_placeholder">e.g. Sunita</string>
+    <string name="area_temp_asha_hint">You can allot an ASHA in 2 ways: add a temporary name here (no app needed) or send an Invite Code from Staff Management. Once an invited ASHA joins this area, the temporary name is automatically replaced.</string>
+    <string name="area_invited_asha_label">Invited ASHA</string>
+    <string name="area_invited_replaces_temp">Joined via invite code (replaces temporary ASHA)</string>
+    <string name="area_invite_replaces_temp_note">Temporary ASHA (%1$s) is currently listed for this area and will be automatically replaced once this invited ASHA joins.</string>
 </resources>

@@ -40,4 +40,32 @@ class AreaAshaFormatterTest {
         assertNull(map["area-3"])
         assertEquals(2, map.size)
     }
+
+    @Test
+    fun temporaryAsha_roundTripsAndIsReplacedByInvitedAsha() {
+        // Save temporary ASHA while preserving unrelated area notes
+        val saved = AreaAshaFormatter.withTempAsha("Near PHC gate", "ASHA Sunita, radha")
+        assertEquals("Sunita, radha", AreaAshaFormatter.extractTempAsha(saved))
+        assertEquals("Near PHC gate", AreaAshaFormatter.stripTempAsha(saved))
+
+        // Display shows temporary ASHA when no invited account is allotted
+        val tempDisplay = AreaAshaFormatter.resolveAreaAsha(invitedLabel = null, subCentreNotes = saved)
+        assertEquals("ASHA Sunita, radha (Temp)", tempDisplay?.text)
+        assertEquals(true, tempDisplay?.isTemporary)
+
+        // Invited ASHA ALWAYS replaces temporary ASHA in display
+        val invitedDisplay = AreaAshaFormatter.resolveAreaAsha(invitedLabel = "ASHA Meena", subCentreNotes = saved)
+        assertEquals("ASHA Meena", invitedDisplay?.text)
+        assertEquals(false, invitedDisplay?.isTemporary)
+
+        // Clearing temporary ASHA keeps original plain notes intact
+        val cleared = AreaAshaFormatter.withTempAsha(saved, "")
+        assertEquals("", AreaAshaFormatter.extractTempAsha(cleared))
+        assertEquals("Near PHC gate", cleared)
+        assertNull(AreaAshaFormatter.resolveAreaAsha(invitedLabel = null, subCentreNotes = cleared))
+
+        // Special characters survive round-trip cleanly
+        val escaped = AreaAshaFormatter.withTempAsha("", "Meena [Sub] 100%")
+        assertEquals("Meena [Sub] %", AreaAshaFormatter.extractTempAsha(escaped))
+    }
 }

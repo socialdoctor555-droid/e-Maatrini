@@ -52,6 +52,7 @@ import kotlinx.coroutines.withContext
 import org.rch.register.R
 import org.rch.register.data.db.AreaEntity
 import org.rch.register.data.repository.Kpi
+import org.rch.register.data.sync.AreaAshaFormatter
 import org.rch.register.data.sync.StaffRole
 import org.rch.register.data.sync.LoginMethod
 import org.rch.register.data.sync.ChildHealth
@@ -910,15 +911,16 @@ private fun Sidebar(
             ) {
                 areas.forEachIndexed { index, area ->
                     if (index > 0) Hairline(startInset = 50.dp)
-                    val assignedAsha = if (syncSession.isSupabaseActive) syncSession.areaAshaMap[area.recordUuid] else null
-                    val ashaSubtitle = assignedAsha ?: if (isSignedInAnm) noAshaLabel else null
+                    val invitedAsha = if (syncSession.isSupabaseActive) syncSession.areaAshaMap[area.recordUuid] else null
+                    val resolvedAsha = AreaAshaFormatter.resolveAreaAsha(invitedAsha, area.subCentreNotes)
+                    val ashaSubtitle = resolvedAsha?.text ?: if (isSignedInAnm) noAshaLabel else null
                     SidebarRow(
                         label = displayName(area.name),
                         selected = route == "area:${area.id}",
                         icon = true,
                         count = perArea[area.id] ?: 0,
                         subtitle = ashaSubtitle,
-                        subtitleMuted = assignedAsha == null,
+                        subtitleMuted = resolvedAsha == null,
                     ) { onGo("area:${area.id}") }
                 }
             }

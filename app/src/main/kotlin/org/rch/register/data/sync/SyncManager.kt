@@ -367,7 +367,9 @@ class SyncManager(
             val (token, profile) = ensureValidSession()
             require(profile.role == StaffRole.ANM) { "Only ANM can manage team staff." }
             val list = client.fetchTeamStaff(token, profile.teamId)
-            session.saveAreaAshaMap(AreaAshaFormatter.buildAreaAshaMap(list))
+            val areaMap = AreaAshaFormatter.buildAreaAshaMap(list)
+            session.saveAreaAshaMap(areaMap)
+            clearTempAshaForInvitedAreas(areaMap.keys, profile, schedulePush = true)
             lastStaffCacheRefreshAtMs = System.currentTimeMillis()
             list
         }
@@ -562,6 +564,9 @@ class SyncManager(
                 val (token, profile) = ensureValidSession(forceProfileCheck = true)
                 val db = dbProvider()
                 val pulled = pullAll(db, token, profile, teamKey)
+                // Refresh invited-ASHA map BEFORE pushAll so any replaced temporary ASHA marker
+                // on an area gets cleaned and pushed in this same sync cycle.
+                refreshAreaAshaCache(token, profile, force = false, schedulePush = false)
                 val (pushed, pushedPhotos) = pushAll(db, token, profile, teamKey)
                 val (relayedUp, moreToFulfill) = if (teamKey != null) {
                     fulfillPeerPhotoRequests(token, profile, teamKey)
@@ -569,7 +574,6 @@ class SyncManager(
                 val (backedUp, requested, moreMissing) = if (teamKey != null) {
                     syncAndBackupMissingPhotos(db, token, profile, teamKey)
                 } else Triple(0, 0, false)
-                refreshAreaAshaCache(token, profile, force = false)
                 session.recordSyncSuccess()
                 _runState.value = SyncRunState.Idle
                 pendingPhotoRelayFollowUp = moreToFulfill || moreMissing
@@ -746,18 +750,59 @@ class SyncManager(
         }
     }
 
-    private fun refreshAreaAshaCache(token: String, profile: StaffProfile, force: Boolean = false) {
+    private suspend fun refreshAreaAshaCache(
+        token: String,
+        profile: StaffProfile,
+        force: Boolean = false,
+        schedulePush: Boolean = true,
+    ) {
         val nowMs = System.currentTimeMillis()
         if (!force && lastStaffCacheRefreshAtMs > 0L && nowMs - lastStaffCacheRefreshAtMs < STAFF_CACHE_TTL_MS) {
             return
         }
         val fetched = runCatching { client.fetchTeamStaff(token, profile.teamId) }.getOrNull()
         if (!fetched.isNullOrEmpty()) {
-            session.saveAreaAshaMap(AreaAshaFormatter.buildAreaAshaMap(fetched))
+            val areaMap = AreaAshaFormatter.buildAreaAshaMap(fetched)
+            session.saveAreaAshaMap(areaMap)
+            clearTempAshaForInvitedAreas(areaMap.keys, profile, schedulePush = schedulePush)
             lastStaffCacheRefreshAtMs = nowMs
         } else if (profile.role == StaffRole.ASHA) {
-            session.saveAreaAshaMap(AreaAshaFormatter.buildAreaAshaMap(listOf(profile)))
+            val areaMap = AreaAshaFormatter.buildAreaAshaMap(listOf(profile))
+            session.saveAreaAshaMap(areaMap)
             lastStaffCacheRefreshAtMs = nowMs
+        }
+    }
+
+    /**
+     * When an invited ASHA account is allotted to an area that previously had a temporary ASHA
+     * name stored inside `subCentreNotes`, automatically clears the temporary marker so the
+     * invited ASHA cleanly replaces it everywhere across the Sub-Centre.
+     */
+    private suspend fun clearTempAshaForInvitedAreas(
+        invitedAreaUuids: Set<String>,
+        profile: StaffProfile,
+        schedulePush: Boolean,
+    ) {
+        if (invitedAreaUuids.isEmpty() || profile.role != StaffRole.ANM) return
+        val dao = dbProvider().syncDao()
+        val nowMs = System.currentTimeMillis()
+        val actor = session.actorDisplayName()
+        var clearedAny = false
+        val areas = runCatching { dao.allAreas() }.getOrDefault(emptyList())
+        for (area in areas) {
+            if (area.isDeleted || area.recordUuid !in invitedAreaUuids) continue
+            if (AreaAshaFormatter.extractTempAsha(area.subCentreNotes).isEmpty()) continue
+            val updated = area.copy(
+                subCentreNotes = AreaAshaFormatter.stripTempAsha(area.subCentreNotes),
+                updatedAt = nowMs,
+                updatedByName = actor,
+                syncState = SyncState.PENDING_PUSH,
+            )
+            runCatching { dao.updateArea(updated) }
+            clearedAny = true
+        }
+        if (clearedAny && schedulePush) {
+            onLocalDataChanged()
         }
     }
 

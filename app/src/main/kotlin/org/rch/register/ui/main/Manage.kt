@@ -53,7 +53,9 @@ import org.rch.register.BuildConfig
 import org.rch.register.R
 import org.rch.register.data.backup.AutoBackupManager
 import org.rch.register.data.db.AreaEntity
+import org.rch.register.data.sync.AreaAshaFormatter
 import org.rch.register.data.sync.SyncMode
+import org.rch.register.domain.InputValidators
 import org.rch.register.di.AppContainer
 import org.rch.register.security.RECOVERY_QUESTION_RES
 import org.rch.register.ui.cupertino.*
@@ -92,9 +94,12 @@ fun AreasScreen(
     onShareArea: ((AreaEntity) -> Unit)? = null,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
+    var tempAshaName by rememberSaveable { mutableStateOf("") }
     var editingId by rememberSaveable { mutableStateOf(0L) }
     val failed by model.failed.collectAsStateWithLifecycle()
     val colors = Pink.colors
+    val editingArea = remember(areas, editingId) { areas.firstOrNull { it.id == editingId } }
+    val editingInvitedAsha = editingArea?.let { areaAshaMap[it.recordUuid]?.takeIf { s -> s.isNotBlank() } }
 
     FormColumn(modifier) {
         if (!canManage) {
@@ -109,44 +114,82 @@ fun AreasScreen(
                 }
             }
         } else {
-        InsetGroupedSection(header = stringResource(R.string.area_editor_header)) {
-            row {
-                CupertinoTextField(
-                    value = name,
-                    onValueChange = { name = it; model.clearError() },
-                    label = stringResource(R.string.area_name),
-                    inline = true,
-                    error = if (failed) stringResource(R.string.area_error) else null,
-                )
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (editingId != 0L) {
-                CupertinoButton(
-                    stringResource(R.string.action_cancel), { editingId = 0; name = ""; model.clearError() },
-                    Modifier.weight(1f), ButtonKind.SOFT,
-                )
-            }
-            CupertinoButton(
-                text = stringResource(if (editingId == 0L) R.string.area_add else R.string.action_save),
-                onClick = {
-                    val old = areas.firstOrNull { it.id == editingId }
-                    model.save(old?.copy(name = name) ?: AreaEntity(name = name, createdAt = 0)) {
-                        name = ""
-                        editingId = 0
+            InsetGroupedSection(header = stringResource(R.string.area_editor_header_v51)) {
+                row {
+                    CupertinoTextField(
+                        value = name,
+                        onValueChange = { name = it; model.clearError() },
+                        label = stringResource(R.string.area_name),
+                        inline = true,
+                        error = if (failed) stringResource(R.string.area_error) else null,
+                    )
+                }
+                if (editingInvitedAsha != null) {
+                    row {
+                        GroupedRow(
+                            title = stringResource(R.string.area_invited_asha_label),
+                            subtitle = stringResource(R.string.area_invited_replaces_temp),
+                            value = editingInvitedAsha,
+                            showChevron = false,
+                        )
                     }
-                },
-                modifier = Modifier.weight(1f),
-                enabled = name.isNotBlank(),
+                } else {
+                    row {
+                        CupertinoTextField(
+                            value = tempAshaName,
+                            onValueChange = { tempAshaName = InputValidators.filterPersonName(it, 60); model.clearError() },
+                            label = stringResource(R.string.area_temp_asha_label),
+                            placeholder = stringResource(R.string.area_temp_asha_placeholder),
+                            inline = true,
+                        )
+                    }
+                }
+            }
+            PinkText(
+                stringResource(R.string.area_temp_asha_hint),
+                Modifier.padding(horizontal = 6.dp),
+                PinkType.caption,
+                colors.textSecondary,
             )
-        }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (editingId != 0L) {
+                    CupertinoButton(
+                        stringResource(R.string.action_cancel),
+                        { editingId = 0; name = ""; tempAshaName = ""; model.clearError() },
+                        Modifier.weight(1f),
+                        ButtonKind.SOFT,
+                    )
+                }
+                CupertinoButton(
+                    text = stringResource(if (editingId == 0L) R.string.area_add else R.string.action_save),
+                    onClick = {
+                        val old = areas.firstOrNull { it.id == editingId }
+                        val notesUpdated = if (editingInvitedAsha != null && old != null) {
+                            old.subCentreNotes
+                        } else {
+                            AreaAshaFormatter.withTempAsha(old?.subCentreNotes.orEmpty(), tempAshaName)
+                        }
+                        val targetArea = old?.copy(name = name, subCentreNotes = notesUpdated)
+                            ?: AreaEntity(name = name, subCentreNotes = notesUpdated, createdAt = 0)
+                        model.save(targetArea) {
+                            name = ""
+                            tempAshaName = ""
+                            editingId = 0
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    enabled = name.isNotBlank(),
+                )
+            }
         }
 
         if (areas.isNotEmpty()) {
             val noAshaLabel = stringResource(R.string.sync_area_no_asha)
             InsetGroupedSection(header = stringResource(R.string.area_list_header)) {
                 areas.forEach { area ->
-                    val ashaSubtitle = areaAshaMap[area.recordUuid] ?: if (showUnassignedHint) noAshaLabel else null
+                    val invitedAsha = areaAshaMap[area.recordUuid]
+                    val resolvedAsha = AreaAshaFormatter.resolveAreaAsha(invitedAsha, area.subCentreNotes)
+                    val ashaSubtitle = resolvedAsha?.text ?: if (showUnassignedHint || canManage) noAshaLabel else null
                     row(58.dp) {
                         GroupedRow(
                             title = displayName(area.name),
@@ -165,9 +208,12 @@ fun AreasScreen(
                                         if (canManage) {
                                             Box(
                                                 Modifier.pressScaleClickable(shape = CircleShape) {
-                                                    editingId = area.id; name = area.name; model.clearError()
+                                                    editingId = area.id
+                                                    name = area.name
+                                                    tempAshaName = AreaAshaFormatter.extractTempAsha(area.subCentreNotes)
+                                                    model.clearError()
                                                 }.background(colors.accentSoft).padding(horizontal = 10.dp, vertical = 6.dp),
-                                            ) { PinkText(stringResource(R.string.area_rename), style = PinkType.caption, color = colors.accentDeep) }
+                                            ) { PinkText(stringResource(R.string.f_edit), style = PinkType.caption, color = colors.accentDeep) }
                                             Box(
                                                 Modifier.pressScaleClickable(shape = CircleShape) { model.delete(area) }
                                                     .background(colors.highRisk.fill).padding(horizontal = 10.dp, vertical = 6.dp),
