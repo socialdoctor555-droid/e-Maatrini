@@ -991,17 +991,6 @@ fun AncForm(
             row { f.Choice("urineSugar", S.f_urineSugar, UrineLevelOptions) }
         }
 
-        VisitReportPhotosSection(
-            container = container,
-            photoPaths = reportPhotos,
-            busy = busy,
-            onCapture = { file -> model.importVisitCapture(file) { name -> addReportPhotos(listOf(name)) } },
-            onPickMultiple = { uris -> model.importVisitPickedMultiple(uris) { names -> addReportPhotos(names) } },
-            onReplaceCapture = { idx, file -> model.importVisitCapture(file) { name -> replaceReportPhotoAt(idx, name) } },
-            onReplacePick = { idx, uri -> model.importVisitPicked(uri) { name -> replaceReportPhotoAt(idx, name) } },
-            onDelete = ::removeReportPhotoAt,
-        )
-
         InsetGroupedSection(header = stringResource(S.sec_interventions)) {
             if (showTdFields) {
                 row { f.Choice("tdDoseGiven", S.f_tdDoseGiven, tdOptions) }
@@ -1019,6 +1008,17 @@ fun AncForm(
             row { f.Choice("usgType", S.f_usgType, UsgTypeOptions) }
             row { f.Input("usgSummary", S.f_usgSummary) }
         }
+
+        VisitReportPhotosSection(
+            container = container,
+            photoPaths = reportPhotos,
+            busy = busy,
+            onCapture = { file -> model.importVisitCapture(file) { name -> addReportPhotos(listOf(name)) } },
+            onPickMultiple = { uris -> model.importVisitPickedMultiple(uris) { names -> addReportPhotos(names) } },
+            onReplaceCapture = { idx, file -> model.importVisitCapture(file) { name -> replaceReportPhotoAt(idx, name) } },
+            onReplacePick = { idx, uri -> model.importVisitPicked(uri) { name -> replaceReportPhotoAt(idx, name) } },
+            onDelete = ::removeReportPhotoAt,
+        )
 
         val examFilled by remember(f) {
             derivedStateOf {
